@@ -1,0 +1,48 @@
+name: 02 - Project CI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  produce:
+    name: Проанализировать оценки и создать отчёт
+    runs-on: ubuntu-latest
+    steps:
+      - name: Получить исходники
+        uses: actions/checkout@v4
+
+      - name: Подготовить Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Создать JSON и Markdown отчёты
+        run: python -m src.project_demo --input data/sample.csv --output dist
+
+      - name: Сохранить отчёты как артефакт
+        uses: actions/upload-artifact@v4
+        with:
+          name: project-result
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  verify:
+    name: Проверить созданный отчёт
+    needs: produce
+    runs-on: ubuntu-latest
+    steps:
+      - name: Получить исходники
+        uses: actions/checkout@v4
+
+      - name: Скачать отчёты первого job
+        uses: actions/download-artifact@v4
+        with:
+          name: project-result
+          path: received/
+
+      - name: Проверить содержимое отчёта
+        run: python scripts/verify_result.py received/

@@ -1,0 +1,37 @@
+name: 01 - Quality CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Проверить анализатор успеваемости
+    runs-on: ubuntu-latest
+    steps:
+      - name: Получить исходники
+        uses: actions/checkout@v4
+
+      - name: Подготовить Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Установить pytest и Ruff
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Запустить Quality gate
+        run: python scripts/quality_gate.py
+
+      - name: Сохранить отчёт проверки
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-report
+          path: reports/quality.json
+          if-no-files-found: warn
+          retention-days: 7
