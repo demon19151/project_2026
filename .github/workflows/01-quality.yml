@@ -9,8 +9,35 @@ permissions:
   contents: read
 
 jobs:
-  quality:
-    name: Проверить анализатор успеваемости
+  static-quality:
+    name: Стиль и целостность проекта
+    runs-on: ubuntu-latest
+    steps:
+      - name: Получить исходники
+        uses: actions/checkout@v4
+
+      - name: Подготовить Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Установить инструменты Quality CI
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Проверить стиль и ошибки Python
+        run: python -m ruff check .
+
+      - name: Проверить единый формат кода
+        run: python -m ruff format --check .
+
+      - name: Проверить гигиену репозитория
+        run: python scripts/repo_hygiene.py
+
+      - name: Проверить декларацию моделей ИИ
+        run: python scripts/check_ai_declaration.py
+
+  behavior-quality:
+    name: Корректность анализа успеваемости
     runs-on: ubuntu-latest
     steps:
       - name: Получить исходники
@@ -24,14 +51,20 @@ jobs:
       - name: Установить pytest и Ruff
         run: python -m pip install -r requirements-dev.txt
 
-      - name: Запустить Quality gate
-        run: python scripts/quality_gate.py
+      - name: Проверить расчёты и обработку ошибок
+        run: python -m pytest -q
+
+      - name: Проверить полный сценарий и отчёт
+        run: |
+          rm -rf quality-dist
+          python -m src.project_demo --input data/sample.csv --output quality-dist
+          python scripts/verify_result.py quality-dist/
 
       - name: Сохранить отчёт проверки
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
           name: quality-report
-          path: reports/quality.json
+          path: quality-dist/
           if-no-files-found: warn
           retention-days: 7
